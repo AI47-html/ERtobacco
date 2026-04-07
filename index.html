@@ -8,8 +8,7 @@
 body {
   font-family: Arial;
   margin: 0;
-  background: white;
-  color: black;
+  background: #fff;
 }
 
 header {
@@ -17,74 +16,121 @@ header {
   color: white;
   text-align: center;
   padding: 15px;
-  font-size: 24px;
+  font-size: 22px;
+  font-weight: bold;
 }
 
-.category {
+.tabs {
+  display: flex;
+  overflow-x: auto;
+  background: black;
+}
+
+.tabs button {
+  flex: 1;
   padding: 10px;
+  color: white;
+  background: black;
+  border: none;
 }
 
-h2 {
-  border-bottom: 2px solid red;
+.tabs button.active {
+  background: red;
 }
 
 .item {
   display: flex;
   justify-content: space-between;
-  margin: 8px 0;
+  align-items: center;
+  padding: 12px;
+  border-bottom: 1px solid #ddd;
 }
 
-button {
-  background: red;
-  color: white;
-  border: none;
-  padding: 5px 10px;
-  font-size: 16px;
+.controls button {
+  font-size: 18px;
+  margin: 0 5px;
 }
 
-.total {
+.totalBar {
   position: fixed;
   bottom: 0;
   width: 100%;
   background: black;
   color: white;
+  display: flex;
+  justify-content: space-between;
   padding: 10px;
 }
 
-.admin {
+.sendBtn {
+  background: red;
+  border: none;
+  color: white;
+  padding: 8px 15px;
+  font-size: 16px;
+}
+
+.adminPanel {
   display: none;
-  padding: 10px;
-  background: #eee;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: white;
+  padding: 20px;
+  overflow: auto;
+}
+
+input, select {
+  width: 100%;
+  padding: 8px;
+  margin: 5px 0;
+}
+
+.adminItem {
+  display: flex;
+  justify-content: space-between;
+  margin: 5px 0;
 }
 </style>
 </head>
 
 <body>
 
-<header onclick="toggleAdmin()">ER Tobacco</header>
+<header onclick="openAdmin()">ER Tobacco</header>
 
+<div class="tabs" id="tabs"></div>
 <div id="menu"></div>
 
-<div class="total">
-  Total: <span id="total">0</span> MKD
-  <button onclick="sendOrder()">Send</button>
+<div class="totalBar">
+  <span>Total: <span id="total">0</span> MKD</span>
+  <button class="sendBtn" onclick="sendOrder()">Order</button>
 </div>
 
-<div class="admin" id="admin">
-  <h3>Admin Panel</h3>
-  Name: <input id="name"><br>
-  Price: <input id="price" type="number"><br>
-  Category:
+<div class="adminPanel" id="admin">
+  <h2>Admin Panel</h2>
+
+  <input id="name" placeholder="Product name">
+  <input id="price" type="number" placeholder="Price">
   <select id="category">
     <option>Coffees</option>
     <option>Tobacco</option>
     <option>Drinks</option>
     <option>Snacks</option>
-  </select><br><br>
+  </select>
+
   <button onclick="addProduct()">Add Product</button>
+
+  <h3>Products</h3>
+  <div id="adminList"></div>
+
+  <button onclick="closeAdmin()">Close</button>
 </div>
 
 <script>
+let PIN = "1234";
+
 let menu = JSON.parse(localStorage.getItem("menu")) || [
   {name:"Espresso", price:60, cat:"Coffees"},
   {name:"Latte", price:90, cat:"Coffees"},
@@ -92,87 +138,134 @@ let menu = JSON.parse(localStorage.getItem("menu")) || [
 ];
 
 let cart = {};
+let currentCategory = "Coffees";
 
-function render() {
+let categories = ["Coffees","Tobacco","Drinks","Snacks"];
+
+function renderTabs(){
+  let t = document.getElementById("tabs");
+  t.innerHTML = "";
+
+  categories.forEach(cat=>{
+    t.innerHTML += `<button class="${cat===currentCategory?'active':''}" onclick="switchCat('${cat}')">${cat}</button>`;
+  });
+}
+
+function switchCat(cat){
+  currentCategory = cat;
+  render();
+}
+
+function render(){
+  renderTabs();
+
   let container = document.getElementById("menu");
   container.innerHTML = "";
 
-  let categories = ["Coffees","Tobacco","Drinks","Snacks"];
+  menu.filter(i=>i.cat===currentCategory).forEach(item=>{
+    let qty = cart[item.name] || 0;
 
-  categories.forEach(cat => {
-    let section = `<div class='category'><h2>${cat}</h2>`;
-
-    menu.filter(i=>i.cat===cat).forEach(item=>{
-      let qty = cart[item.name] || 0;
-
-      section += `
-      <div class="item">
-        ${item.name} (${item.price})
-        <div>
-          <button onclick="change('${item.name}',-1)">-</button>
-          ${qty}
-          <button onclick="change('${item.name}',1)">+</button>
-        </div>
-      </div>`;
-    });
-
-    section += "</div>";
-    container.innerHTML += section;
+    container.innerHTML += `
+    <div class="item">
+      <div>${item.name}<br><small>${item.price} MKD</small></div>
+      <div class="controls">
+        <button onclick="change('${item.name}',-1)">-</button>
+        ${qty}
+        <button onclick="change('${item.name}',1)">+</button>
+      </div>
+    </div>`;
   });
 
   updateTotal();
 }
 
-function change(name, val){
-  cart[name] = (cart[name] || 0) + val;
-  if(cart[name] < 0) cart[name] = 0;
+function change(name,val){
+  cart[name]=(cart[name]||0)+val;
+  if(cart[name]<0) cart[name]=0;
+  updateTotal();
   render();
 }
 
 function updateTotal(){
-  let total = 0;
-  for(let item in cart){
-    let product = menu.find(p=>p.name===item);
-    total += product.price * cart[item];
+  let total=0;
+  for(let i in cart){
+    let p=menu.find(x=>x.name===i);
+    total+=p.price*cart[i];
   }
-  document.getElementById("total").innerText = total;
+  document.getElementById("total").innerText=total;
 }
 
 function getTable(){
-  let p = new URLSearchParams(window.location.search);
-  return p.get("table") || "?";
+  return new URLSearchParams(window.location.search).get("table") || "?";
 }
 
 function sendOrder(){
-  let msg = "ER Tobacco\nTable: "+getTable()+"\n\n";
+  let msg="ER Tobacco\nTable: "+getTable()+"\n\n";
 
-  for(let item in cart){
-    if(cart[item]>0){
-      msg += item+" x"+cart[item]+"\n";
-    }
+  for(let i in cart){
+    if(cart[i]>0) msg+=i+" x"+cart[i]+"\n";
   }
 
-  msg += "\nTotal: "+document.getElementById("total").innerText+" MKD";
+  msg+="\nTotal: "+document.getElementById("total").innerText+" MKD";
 
-  let phone = "+38971717666"; // PUT YOUR NUMBER
-  let url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
-
-  window.open(url);
+  let phone="389XXXXXXXXX";
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`);
 }
 
-function toggleAdmin(){
-  let a = document.getElementById("admin");
-  a.style.display = a.style.display === "block" ? "none" : "block";
+function openAdmin(){
+  let p=prompt("Enter PIN:");
+  if(p===PIN){
+    document.getElementById("admin").style.display="block";
+    renderAdmin();
+  }
+}
+
+function closeAdmin(){
+  document.getElementById("admin").style.display="none";
 }
 
 function addProduct(){
-  let name = document.getElementById("name").value;
-  let price = document.getElementById("price").value;
-  let cat = document.getElementById("category").value;
+  let n=document.getElementById("name").value;
+  let p=Number(document.getElementById("price").value);
+  let c=document.getElementById("category").value;
 
-  menu.push({name, price:Number(price), cat});
-  localStorage.setItem("menu", JSON.stringify(menu));
+  menu.push({name:n,price:p,cat:c});
+  save();
+}
+
+function renderAdmin(){
+  let list=document.getElementById("adminList");
+  list.innerHTML="";
+
+  menu.forEach((item,index)=>{
+    list.innerHTML+=`
+    <div class="adminItem">
+      ${item.name} (${item.price})
+      <div>
+        <button onclick="edit(${index})">✏️</button>
+        <button onclick="del(${index})">❌</button>
+      </div>
+    </div>`;
+  });
+}
+
+function edit(i){
+  let newPrice=prompt("New price:");
+  if(newPrice){
+    menu[i].price=Number(newPrice);
+    save();
+  }
+}
+
+function del(i){
+  menu.splice(i,1);
+  save();
+}
+
+function save(){
+  localStorage.setItem("menu",JSON.stringify(menu));
   render();
+  renderAdmin();
 }
 
 render();
