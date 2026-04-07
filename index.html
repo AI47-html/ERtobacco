@@ -6,70 +6,102 @@
 
 <style>
 body {
-  font-family: Arial;
+  font-family: Arial, sans-serif;
   margin: 0;
-  background: #fff;
+  background: #f2f2f2;
 }
 
+/* HEADER */
 header {
-  background: red;
+  background: linear-gradient(90deg, #b30000, #ff4d4d);
   color: white;
   text-align: center;
-  padding: 15px;
+  padding: 18px;
   font-size: 22px;
   font-weight: bold;
 }
 
+/* TABS */
 .tabs {
   display: flex;
   overflow-x: auto;
-  background: black;
+  background: #1a1a1a;
 }
 
 .tabs button {
   flex: 1;
-  padding: 10px;
-  color: white;
-  background: black;
+  padding: 12px;
+  color: #aaa;
+  background: transparent;
   border: none;
+  font-size: 14px;
 }
 
 .tabs button.active {
-  background: red;
+  background: #ff4d4d;
+  color: white;
+  font-weight: bold;
 }
 
+/* ITEMS */
 .item {
+  background: white;
+  margin: 10px;
+  padding: 14px;
+  border-radius: 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px;
-  border-bottom: 1px solid #ddd;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  transition: 0.2s;
 }
 
 .controls button {
-  font-size: 18px;
-  margin: 0 5px;
+  background: #ff4d4d;
+  color: white;
+  border: none;
+  padding: 6px 10px;
+  font-size: 16px;
+  border-radius: 8px;
 }
 
+/* BOTTOM BAR (FIXED) */
 .totalBar {
   position: fixed;
   bottom: 0;
   width: 100%;
-  background: black;
+  background: #1a1a1a;
   color: white;
   display: flex;
   justify-content: space-between;
-  padding: 10px;
+  align-items: center;
+  padding: 12px;
+  font-size: 16px;
+  box-sizing: border-box; /* FIX OVERFLOW */
+}
+
+.totalBar div {
+  display: flex;
+  gap: 8px;
 }
 
 .sendBtn {
-  background: red;
+  background: #ff4d4d;
   border: none;
   color: white;
-  padding: 8px 15px;
-  font-size: 16px;
+  padding: 8px 12px;
+  border-radius: 8px;
 }
 
+.clearBtn {
+  background: #555;
+  border: none;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+/* ADMIN */
 .adminPanel {
   display: none;
   position: fixed;
@@ -84,14 +116,33 @@ header {
 
 input, select {
   width: 100%;
-  padding: 8px;
-  margin: 5px 0;
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 8px;
+  border: 1px solid #ccc;
 }
 
 .adminItem {
+  background: #f2f2f2;
+  padding: 10px;
+  border-radius: 8px;
+  margin: 5px 0;
   display: flex;
   justify-content: space-between;
-  margin: 5px 0;
+  align-items: center;
+}
+
+/* SMALL ADMIN BUTTONS (FIXED) */
+.adminItem button {
+  padding: 4px 8px;
+  font-size: 14px;
+  border-radius: 6px;
+  background: #ddd;
+  border: none;
+}
+
+button:active {
+  transform: scale(0.92);
 }
 </style>
 </head>
@@ -105,7 +156,10 @@ input, select {
 
 <div class="totalBar">
   <span>Total: <span id="total">0</span> MKD</span>
-  <button class="sendBtn" onclick="sendOrder()">Order</button>
+  <div>
+    <button class="clearBtn" onclick="clearCart()">Clear</button>
+    <button class="sendBtn" onclick="sendOrder()">Order</button>
+  </div>
 </div>
 
 <div class="adminPanel" id="admin">
@@ -166,8 +220,11 @@ function render(){
     let qty = cart[item.name] || 0;
 
     container.innerHTML += `
-    <div class="item">
-      <div>${item.name}<br><small>${item.price} MKD</small></div>
+    <div class="item" style="border:${qty>0?'2px solid #ff4d4d':'none'}">
+      <div>
+        <strong>${item.name}</strong><br>
+        <small>${item.price} MKD</small>
+      </div>
       <div class="controls">
         <button onclick="change('${item.name}',-1)">-</button>
         ${qty}
@@ -182,7 +239,9 @@ function render(){
 function change(name,val){
   cart[name]=(cart[name]||0)+val;
   if(cart[name]<0) cart[name]=0;
-  updateTotal();
+
+  if(navigator.vibrate) navigator.vibrate([20,30,20]);
+
   render();
 }
 
@@ -200,16 +259,66 @@ function getTable(){
 }
 
 function sendOrder(){
+  let total = document.getElementById("total").innerText;
+
+  if(total == 0){
+    showPopup("Add items first ⚠️");
+    return;
+  }
+
   let msg="ER Tobacco\nTable: "+getTable()+"\n\n";
 
   for(let i in cart){
     if(cart[i]>0) msg+=i+" x"+cart[i]+"\n";
   }
 
-  msg+="\nTotal: "+document.getElementById("total").innerText+" MKD";
+  msg+="\nTotal: "+total+" MKD";
 
-  let phone="389XXXXXXXXX";
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`);
+  let phone="+389 71 717 666";
+
+  showPopup("Sending... ⏳");
+
+  setTimeout(()=>{
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`);
+  },700);
+
+  setTimeout(()=>{
+    showPopup("Order sent ✅");
+  },1200);
+
+  setTimeout(()=>{
+    cart = {};
+    render();
+  },1500);
+}
+
+function clearCart(){
+  cart = {};
+  render();
+  showPopup("Cart cleared 🧹");
+}
+
+function showPopup(text){
+  let div = document.createElement("div");
+
+  div.innerText = text;
+  div.style.position = "fixed";
+  div.style.top = "50%";
+  div.style.left = "50%";
+  div.style.transform = "translate(-50%, -50%)";
+  div.style.background = "#1a1a1a";
+  div.style.color = "white";
+  div.style.padding = "20px 30px";
+  div.style.borderRadius = "12px";
+  div.style.fontSize = "16px";
+  div.style.boxShadow = "0 4px 10px rgba(0,0,0,0.2)";
+  div.style.zIndex = "999";
+
+  document.body.appendChild(div);
+
+  setTimeout(()=>{
+    div.remove();
+  },1500);
 }
 
 function openAdmin(){
@@ -228,6 +337,8 @@ function addProduct(){
   let n=document.getElementById("name").value;
   let p=Number(document.getElementById("price").value);
   let c=document.getElementById("category").value;
+
+  if(!n || !p) return;
 
   menu.push({name:n,price:p,cat:c});
   save();
