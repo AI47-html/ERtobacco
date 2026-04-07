@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ER Tobacco</title>
+
+<style>
+body {
+  font-family: Arial;
+  margin: 0;
+  background: white;
+  color: black;
+}
+
+header {
+  background: red;
+  color: white;
+  text-align: center;
+  padding: 15px;
+  font-size: 24px;
+}
+
+.category {
+  padding: 10px;
+}
+
+h2 {
+  border-bottom: 2px solid red;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0;
+}
+
+button {
+  background: red;
+  color: white;
+  border: none;
+  padding: 5px 10px;
+  font-size: 16px;
+}
+
+.total {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  background: black;
+  color: white;
+  padding: 10px;
+}
+
+.admin {
+  display: none;
+  padding: 10px;
+  background: #eee;
+}
+</style>
+</head>
+
+<body>
+
+<header onclick="toggleAdmin()">ER Tobacco</header>
+
+<div id="menu"></div>
+
+<div class="total">
+  Total: <span id="total">0</span> MKD
+  <button onclick="sendOrder()">Send</button>
+</div>
+
+<div class="admin" id="admin">
+  <h3>Admin Panel</h3>
+  Name: <input id="name"><br>
+  Price: <input id="price" type="number"><br>
+  Category:
+  <select id="category">
+    <option>Coffees</option>
+    <option>Tobacco</option>
+    <option>Drinks</option>
+    <option>Snacks</option>
+  </select><br><br>
+  <button onclick="addProduct()">Add Product</button>
+</div>
+
+<script>
+let menu = JSON.parse(localStorage.getItem("menu")) || [
+  {name:"Espresso", price:60, cat:"Coffees"},
+  {name:"Latte", price:90, cat:"Coffees"},
+  {name:"Marlboro", price:200, cat:"Tobacco"},
+];
+
+let cart = {};
+
+function render() {
+  let container = document.getElementById("menu");
+  container.innerHTML = "";
+
+  let categories = ["Coffees","Tobacco","Drinks","Snacks"];
+
+  categories.forEach(cat => {
+    let section = `<div class='category'><h2>${cat}</h2>`;
+
+    menu.filter(i=>i.cat===cat).forEach(item=>{
+      let qty = cart[item.name] || 0;
+
+      section += `
+      <div class="item">
+        ${item.name} (${item.price})
+        <div>
+          <button onclick="change('${item.name}',-1)">-</button>
+          ${qty}
+          <button onclick="change('${item.name}',1)">+</button>
+        </div>
+      </div>`;
+    });
+
+    section += "</div>";
+    container.innerHTML += section;
+  });
+
+  updateTotal();
+}
+
+function change(name, val){
+  cart[name] = (cart[name] || 0) + val;
+  if(cart[name] < 0) cart[name] = 0;
+  render();
+}
+
+function updateTotal(){
+  let total = 0;
+  for(let item in cart){
+    let product = menu.find(p=>p.name===item);
+    total += product.price * cart[item];
+  }
+  document.getElementById("total").innerText = total;
+}
+
+function getTable(){
+  let p = new URLSearchParams(window.location.search);
+  return p.get("table") || "?";
+}
+
+function sendOrder(){
+  let msg = "ER Tobacco\nTable: "+getTable()+"\n\n";
+
+  for(let item in cart){
+    if(cart[item]>0){
+      msg += item+" x"+cart[item]+"\n";
+    }
+  }
+
+  msg += "\nTotal: "+document.getElementById("total").innerText+" MKD";
+
+  let phone = "+38971717666"; // PUT YOUR NUMBER
+  let url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+
+  window.open(url);
+}
+
+function toggleAdmin(){
+  let a = document.getElementById("admin");
+  a.style.display = a.style.display === "block" ? "none" : "block";
+}
+
+function addProduct(){
+  let name = document.getElementById("name").value;
+  let price = document.getElementById("price").value;
+  let cat = document.getElementById("category").value;
+
+  menu.push({name, price:Number(price), cat});
+  localStorage.setItem("menu", JSON.stringify(menu));
+  render();
+}
+
+render();
+</script>
+
+</body>
+</html>
